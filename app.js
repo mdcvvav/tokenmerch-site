@@ -224,7 +224,32 @@ var PRODUCTS = [
        the first thing anyone wants to know. */
     specLead: '11\u2033 \u00d7 14\u2033 finished size',
     art: { fixed: true, size: 6, top: 2.53, tickerFirst: true, tickerCap: 0.155 },
-    print: { w: 11, h: 14, dpi: 300, tech: 'Digital', placement: 'default' } },
+    print: { w: 11, h: 14, dpi: 300, tech: 'Digital', placement: 'default' },
+    /* The poster on a desk. Two things about this one are not obvious.
+
+       ONE: the scene is Printful's FRAMED poster (product 2, black, 11x14), not the
+       unframed product we actually sell. Every unframed lifestyle shot they publish is a
+       whole room with the print on a far wall -- the artwork came out about 90 px across
+       and the ticker was illegible, which defeats the point of the view. The framed scenes
+       crop to the desk. Hence `note`, drawn into the image by drawModelNote.
+
+       TWO: it is PORTRAIT, and getting there needed a fix to /api/renderone. Printful
+       stores one printfile per poster size and it is landscape (4200 x 3300 for the 11x14)
+       with can_rotate set. renderone pinned the mockup task to that stored orientation, so
+       a portrait file was squashed into a landscape frame -- which is why every poster
+       mockup before 30 Nov came back wide. `rotate=1` swaps the area. Worth knowing:
+       Printful serves a DIFFERENT set of scene photographs per orientation, so the
+       landscape desk scene and this one are not the same room, and a scene found in one
+       orientation has to be hunted for again in the other.
+
+       Measured the ordinary way -- four-quadrant chart, centroids by ratio, affine per
+       claude/model-shots.md. Residuals 0.75 px at worst on the 1000 px plate, and the four
+       quadrant pixel counts landed within 1.6% of each other, so nothing in the scene
+       contaminated the mask (the mug's pot plant is the cautionary tale there). */
+    models: [
+      { src: '/poster/poster-desk.webp', label: 'On a desk', note: 'Frame not included',
+        x0: 0.3057, y0: 0.1246, ax: 0.2302, ay: 0.0024, bx: -0.0008, by: 0.2974 }
+    ] },
   /* Kiss Cut Sheet (505), A5, the one size it comes in. Printful cuts around each
      SEPARATE object on the sheet and adds its own white border to each, so six opaque
      cells with transparent gutters come back as six stickers that peel off one at a
@@ -2350,6 +2375,43 @@ function modelPrintBox(m, C) {
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
+/* A caption burned into the composite, bottom right.
+
+   Only the poster uses it, and the reason is worth keeping: its scene is borrowed from
+   Printful's FRAMED poster (product 2) because the unframed product's own lifestyle shots
+   put an 11x14 print so far from the camera that the ticker was unreadable -- about 90 px
+   of artwork in a room. The framed scenes crop much tighter. We sell the print on its own,
+   so the borrowed frame has to be disclaimed, and it is disclaimed IN THE IMAGE rather
+   than in page text beside it: the image is what gets screenshotted and posted.
+
+   Sized as a fraction of the canvas, not in pixels, because the canvas is a fixed 1200 and
+   the displayed size runs from about 350 px on a phone to 600+ on a desktop. 0.034 gives
+   roughly 12 px on a phone and 20 on a desktop. The pill does as much of the work as the
+   size does -- white on solid dark reads over any part of any scene. */
+function drawModelNote(m, C) {
+  if (!m.note) return;
+  var fs = Math.max(12, Math.round(C * 0.034));
+  var pad = Math.round(fs * 0.55), padY = Math.round(fs * 0.40), edge = Math.round(fs * 0.85);
+  ctx.save();
+  ctx.font = '600 ' + fs + 'px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'top';
+  var tw = ctx.measureText(m.note).width;
+  var bw = tw + pad * 2, bh = fs + padY * 2;
+  var bx = C - edge - bw, by = C - edge - bh, r = Math.round(fs * 0.35);
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+  ctx.arcTo(bx + bw, by + bh, bx, by + bh, r);
+  ctx.arcTo(bx, by + bh, bx, by, r);
+  ctx.arcTo(bx, by, bx + bw, by, r);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(13,15,23,0.78)';
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(m.note, bx + pad, by + padY);
+  ctx.restore();
+}
+
 function renderModel(m, crop, side, fit) {
   var C = canvas.width;
   if (!modelImgs[modelSrc(m)]) loadModel(modelSrc(m));
@@ -2369,6 +2431,7 @@ function renderModel(m, crop, side, fit) {
     } else {
       ctx.drawImage(c, 0, 0);
     }
+    drawModelNote(m, C);
     return;
   }
   var b = modelPrintBox(m, C);
@@ -2379,6 +2442,7 @@ function renderModel(m, crop, side, fit) {
   var box = Math.max(b.w, b.h) * (m.zoom || 1.7);
   var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   ctx.drawImage(c, cx - box / 2, cy - box / 2, box, box, 0, 0, C, C);
+  drawModelNote(m, C);
 }
 
 function setLoading(on) {
