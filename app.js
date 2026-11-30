@@ -2384,13 +2384,21 @@ function modelPrintBox(m, C) {
    so the borrowed frame has to be disclaimed, and it is disclaimed IN THE IMAGE rather
    than in page text beside it: the image is what gets screenshotted and posted.
 
-   Sized as a fraction of the canvas, not in pixels, because the canvas is a fixed 1200 and
-   the displayed size runs from about 350 px on a phone to 600+ on a desktop. 0.034 gives
-   roughly 12 px on a phone and 20 on a desktop. The pill does as much of the work as the
-   size does -- white on solid dark reads over any part of any scene. */
+   Sized off the DISPLAYED width, not the canvas width, which is the part that caught me
+   out. The canvas is a fixed 1200 but the element it is drawn into is not: on a 390 px
+   phone the preview pane renders it at 259 CSS px, so a caption set at a flat 0.034 of the
+   canvas came out at 8.9 CSS px -- present, but not legible, which was the one thing asked
+   for. Solving for a constant ~13 CSS px on screen instead means the caption grows as a
+   share of the image on small screens, which is correct: a disclaimer has to be readable
+   at the size the image is actually shown, not at the size it is stored.
+
+   Clamped either side so it can neither vanish on a huge canvas nor swamp a tiny one, and
+   it falls back to the canvas width if the element has not been laid out yet. The pill does
+   as much work as the size -- white on solid dark reads over any part of any scene. */
 function drawModelNote(m, C) {
   if (!m.note) return;
-  var fs = Math.max(12, Math.round(C * 0.034));
+  var disp = (canvas && canvas.getBoundingClientRect().width) || C;
+  var fs = Math.round(Math.max(C * 0.030, Math.min(C * 0.075, 13 * C / disp)));
   var pad = Math.round(fs * 0.55), padY = Math.round(fs * 0.40), edge = Math.round(fs * 0.85);
   ctx.save();
   ctx.font = '600 ' + fs + 'px "JetBrains Mono", ui-monospace, monospace';
