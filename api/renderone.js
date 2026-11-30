@@ -2,6 +2,7 @@
 //     [&variants=15114,15124,...]  several variants in ONE mockup task
 //     [&groups=Men's,Women's 2][&views=Front,Left Front]
 //     [&placement=back]  which panel to print on; defaults to the front one.
+//     [&rotate=1]       swap the printfile's stored orientation; see below.
 //                        Needed for all-over products, where calibrating the back
 //                        panel means sending the chart to `back`, not `front`.
 // groups/views map to Printful's mockup option groups (the model or flat style families)
@@ -46,7 +47,23 @@ export default async function handler(req, res) {
     const vp = (pfs.variant_printfiles || []).find((v) => v.variant_id === variantId);
     const pfId = vp && vp.placements && vp.placements[placement];
     const printfile = (pfs.printfiles || []).find((p) => p.printfile_id === pfId) || (pfs.printfiles || [])[0];
-    const W = printfile.width, H = printfile.height;
+    /* Printful stores ONE printfile per poster size, and it is landscape: the 11x14
+       poster's is 4200 x 3300, flagged can_rotate. A portrait design is perfectly legal
+       there -- they rotate the printfile to match the artwork -- but the `position` block
+       below pins the task to the stored orientation, so a portrait file gets squashed
+       into a landscape frame and every mockup comes back on its side. That is what made
+       the poster look wide in every scene we rendered before 30 Nov.
+
+       `rotate=1` describes the portrait orientation to the task instead. It only applies
+       where Printful says the printfile can rotate, so asking for it on a fixed-
+       orientation product is a no-op rather than a corrupt placement.
+
+       The live ordering path never hits this: the webhook posts the file with no position
+       block at all and lets Printful place it. */
+    let W = printfile.width, H = printfile.height;
+    if (String(req.query.rotate || '') === '1' && printfile.can_rotate) {
+      const swap = W; W = H; H = swap;
+    }
 
     const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
     const groups = list(req.query.groups);
