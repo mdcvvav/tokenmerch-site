@@ -2628,14 +2628,21 @@ function renderInner() {
   }
   setLoading(false);
 
-  if (productById(product).sheet) {
-    renderSheet(ctx, C, cur.kind === 'zoom');
+  /* A model view is a photograph with the design composited onto it, and that is true
+     whether or not the product is a flat sheet -- so it has to be tested BEFORE the sheet
+     branch, which otherwise swallows every view a sheet product has. That is exactly what
+     happened the first time the poster got its desk scene: viewsFor offered the view, the
+     plate was fetched over the network, renderModel was never called, and renderSheet drew
+     the plain poster over the top of all of it. The symptom was a correct 3/3 counter and
+     a view that looked identical to view 1. */
+  if (cur.kind === 'model') {
+    renderModel(productById(product).models[cur.idx], false, cur.side, cur.fit);
     ctx.restore();
     return;
   }
 
-  if (cur.kind === 'model') {
-    renderModel(productById(product).models[cur.idx], false, cur.side, cur.fit);
+  if (productById(product).sheet) {
+    renderSheet(ctx, C, cur.kind === 'zoom');
     ctx.restore();
     return;
   }
